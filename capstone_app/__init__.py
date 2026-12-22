@@ -1,0 +1,21 @@
+﻿from dotenv import load_dotenv
+from flask import Flask
+
+load_dotenv()
+
+from .config import config_map
+from .extensions import db, migrate
+
+
+def create_app(config_name="development"):
+    app = Flask(__name__)
+    config_class = config_map.get(config_name, config_map["development"])
+    app.config.from_object(config_class)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    from .main import main_bp
+
+    app.register_blueprint(main_bp)
+    return app
