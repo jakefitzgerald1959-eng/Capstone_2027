@@ -24,6 +24,12 @@ class ProductionConfig(Config):
     ENV_NAME = "production"
     SQLALCHEMY_DATABASE_URI = Config.DATABASE_URL
 
+    def __init__(self) -> None:
+        jwt_secret = os.environ.get("JWT_SECRET") or self.JWT_SECRET
+        if not jwt_secret:
+            raise ValueError("JWT_SECRET must be set for ProductionConfig")
+        self.JWT_SECRET = jwt_secret
+
 
 config_map = {
     "development": DevelopmentConfig,
