@@ -1,10 +1,11 @@
 ﻿from datetime import datetime, timedelta, timezone
 
 import jwt
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from capstone_app.auth.decorators import jwt_required
 from capstone_app.extensions import db
 from capstone_app.models import User
 
@@ -12,8 +13,9 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
 @auth_bp.get("/ping")
+@jwt_required
 def ping():
-    return jsonify({"status": "auth-ok"}), 200
+    return jsonify({"status": "auth-ok", "user_id": g.user_id}), 200
 
 
 @auth_bp.post("/register")
