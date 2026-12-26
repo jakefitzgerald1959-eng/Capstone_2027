@@ -5,6 +5,8 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     DATABASE_URL = os.environ.get("DATABASE_URL")
     JWT_SECRET = os.environ.get("JWT_SECRET")
+    JWT_ALGORITHM = "HS256"
+    JWT_EXP_MINUTES = 30
 
 
 class DevelopmentConfig(Config):
