@@ -21,4 +21,6 @@ def create_app(config_name="development"):
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    from capstone_app.profile.routes import profile_bp
+    app.register_blueprint(profile_bp)
     return app

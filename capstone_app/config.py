@@ -6,7 +6,7 @@ class Config:
     DATABASE_URL = os.environ.get("DATABASE_URL")
     JWT_SECRET = os.environ.get("JWT_SECRET")
     JWT_ALGORITHM = "HS256"
-    JWT_EXP_MINUTES = 30
+    JWT_EXP_MINUTES = 1
 
 
 class DevelopmentConfig(Config):
