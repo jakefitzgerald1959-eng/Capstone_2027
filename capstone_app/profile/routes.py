@@ -1,4 +1,5 @@
 ﻿from flask import Blueprint, g, jsonify, request
+from sqlalchemy.exc import IntegrityError
 
 from capstone_app.auth.decorators import jwt_required
 from capstone_app.extensions import db
@@ -18,12 +19,23 @@ def _serialize_user(user: User) -> dict:
     }
 
 
+def _current_user():
+    try:
+        uid = int(g.user_id)
+    except (TypeError, ValueError):
+        return None, (jsonify({"error": "missing or invalid token"}), 401)
+    user = db.session.get(User, uid)
+    if user is None:
+        return None, (jsonify({"error": "user not found"}), 404)
+    return user, None
+
+
 @profile_bp.get("")
 @jwt_required
 def get_profile():
-    user = db.session.get(User, int(g.user_id))
-    if user is None:
-        return jsonify({"error": "user not found"}), 404
+    user, err = _current_user()
+    if err:
+        return err
     return jsonify(_serialize_user(user)), 200
 
 
@@ -42,9 +54,9 @@ def update_profile():
     if unknown_sent:
         return jsonify({"error": f"unsupported fields: {', '.join(unknown_sent)}"}), 400
 
-    user = db.session.get(User, int(g.user_id))
-    if user is None:
-        return jsonify({"error": "user not found"}), 404
+    user, err = _current_user()
+    if err:
+        return err
 
     if "email" in payload:
         email = str(payload["email"]).strip().lower()
@@ -54,6 +66,10 @@ def update_profile():
         if existing is not None:
             return jsonify({"error": "email already in use"}), 409
         user.email = email
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({"error": "email already in use"}), 409
 
     return jsonify(_serialize_user(user)), 200

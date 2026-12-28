@@ -23,6 +23,15 @@ def _is_admin() -> bool:
     return bool(actor and actor.role == "admin")
 
 
+def _get_order_or_error(order_id: int):
+    order = db.session.get(Order, order_id)
+    if order is None:
+        return None, (jsonify({"error": "not_found", "message": "Order not found."}), 404)
+    if order.user_id != g.user_id and not _is_admin():
+        return None, (jsonify({"error": "forbidden", "message": "Access denied."}), 403)
+    return order, None
+
+
 @orders_bp.get("")
 @jwt_required
 def list_orders():
@@ -62,9 +71,42 @@ def create_order():
 @orders_bp.get("/<int:order_id>")
 @jwt_required
 def get_order(order_id: int):
-    order = db.session.get(Order, order_id)
-    if order is None:
-        return jsonify({"error": "not_found", "message": "Order not found."}), 404
-    if order.user_id != g.user_id and not _is_admin():
-        return jsonify({"error": "forbidden", "message": "Access denied."}), 403
+    order, error = _get_order_or_error(order_id)
+    if error is not None:
+        return error
     return jsonify(_serialize_order(order)), 200
+
+
+@orders_bp.patch("/<int:order_id>")
+@jwt_required
+def update_order(order_id: int):
+    order, error = _get_order_or_error(order_id)
+    if error is not None:
+        return error
+
+    data = request.get_json(silent=True) or {}
+    if "status" in data and data["status"] is not None:
+        order.status = str(data["status"]).strip()
+    if "quantity" in data and data["quantity"] is not None:
+        try:
+            qty = int(data["quantity"])
+        except (TypeError, ValueError):
+            return jsonify({"error": "validation_error", "message": "quantity must be an integer."}), 400
+        if qty < 1:
+            return jsonify({"error": "validation_error", "message": "quantity must be at least 1."}), 400
+        order.quantity = qty
+
+    db.session.commit()
+    return jsonify(_serialize_order(order)), 200
+
+
+@orders_bp.delete("/<int:order_id>")
+@jwt_required
+def delete_order(order_id: int):
+    order, error = _get_order_or_error(order_id)
+    if error is not None:
+        return error
+
+    db.session.delete(order)
+    db.session.commit()
+    return jsonify({"deleted": True, "id": order_id}), 200
